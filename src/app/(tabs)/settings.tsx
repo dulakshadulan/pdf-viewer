@@ -9,6 +9,7 @@ import {
   DEFAULT_PAGE_THEME,
   getPageTheme,
   setPageTheme as savePageTheme,
+  type HapticStrength,
   type PageTheme,
   type ThemePreference,
 } from '@/lib/settings';
@@ -30,10 +31,21 @@ const PAGE_THEME_OPTIONS: { label: string; value: PageTheme }[] = [
   { label: 'Night', value: 'night' },
 ];
 
+const HAPTIC_STRENGTH_OPTIONS: { label: string; value: HapticStrength }[] = [
+  { label: 'Soft', value: 'soft' },
+  { label: 'Normal', value: 'normal' },
+  { label: 'Strong', value: 'strong' },
+];
+
 export default function SettingsScreen() {
   const db = useSQLiteContext();
   const { colors, preference, setPreference } = useTheme();
-  const { enabled: hapticsEnabled, setEnabled: setHapticsEnabled } = useHaptics();
+  const {
+    enabled: hapticsEnabled,
+    setEnabled: setHapticsEnabled,
+    strength: hapticStrength,
+    setStrength: setHapticStrength,
+  } = useHaptics();
   const [pageTheme, setPageTheme] = useState<PageTheme>(DEFAULT_PAGE_THEME);
   const [bookCount, setBookCount] = useState<number | null>(null);
   const [fileTestResult, setFileTestResult] = useState<string | null>(null);
@@ -72,6 +84,15 @@ export default function SettingsScreen() {
     if (nextEnabled) {
       tap();
     }
+  };
+
+  const handleHapticStrengthChange = (nextStrength: HapticStrength) => {
+    if (!hapticsEnabled || nextStrength === hapticStrength) {
+      return;
+    }
+
+    void setHapticStrength(nextStrength);
+    tap();
   };
 
   const handleDatabaseSmokeTest = async () => {
@@ -233,6 +254,42 @@ export default function SettingsScreen() {
             value={hapticsEnabled}
           />
         </View>
+        <View
+          style={[
+            styles.appearanceOptions,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+            !hapticsEnabled && styles.optionsDisabled,
+          ]}
+        >
+          {HAPTIC_STRENGTH_OPTIONS.map((option) => {
+            const selected = hapticStrength === option.value;
+
+            return (
+              <Pressable
+                key={option.value}
+                accessibilityLabel={`${option.label} haptic strength`}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !hapticsEnabled, selected }}
+                disabled={!hapticsEnabled}
+                onPress={() => handleHapticStrengthChange(option.value)}
+                style={({ pressed }) => [
+                  styles.appearanceOption,
+                  selected && { backgroundColor: colors.primary },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.appearanceOptionText,
+                    { color: selected ? colors.background : colors.textSecondary },
+                  ]}
+                >
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
       {__DEV__ ? (
@@ -342,6 +399,9 @@ const styles = StyleSheet.create({
   appearanceOptionText: {
     fontSize: 14,
     fontWeight: '600',
+  },
+  optionsDisabled: {
+    opacity: 0.5,
   },
   settingRow: {
     alignItems: 'center',

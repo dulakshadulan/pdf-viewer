@@ -3,7 +3,7 @@ import { BookCard } from '@/features/library/BookCard';
 import { EmptyLibrary } from '@/features/library/EmptyLibrary';
 import { useBooks } from '@/features/library/useBooks';
 import { useDeleteBook } from '@/features/library/useDeleteBook';
-import { warn } from '@/lib/haptics';
+import { tap, warn } from '@/lib/haptics';
 import { useTheme } from '@/lib/ThemeProvider';
 import { router } from 'expo-router';
 import { useCallback, useEffect } from 'react';
@@ -32,6 +32,7 @@ export default function LibraryScreen() {
   }, [deleteError, error]);
 
   const openBook = useCallback((book: Book) => {
+    tap();
     router.push({ pathname: '/reader/[id]', params: { id: book.id } });
   }, []);
 

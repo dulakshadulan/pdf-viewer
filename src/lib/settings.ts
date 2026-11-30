@@ -59,3 +59,18 @@ export async function getHapticsEnabled(): Promise<boolean> {
 export async function setHapticsEnabled(enabled: boolean): Promise<void> {
   await Storage.setItem(HAPTICS_ENABLED_KEY, String(enabled));
 }
+
+export type HapticStrength = 'soft' | 'normal' | 'strong';
+
+export const DEFAULT_HAPTIC_STRENGTH: HapticStrength = 'normal';
+
+const HAPTIC_STRENGTH_KEY = 'hapticStrength';
+
+export async function getHapticStrength(): Promise<HapticStrength> {
+  const value = await Storage.getItem(HAPTIC_STRENGTH_KEY);
+  return value === 'soft' || value === 'strong' ? value : DEFAULT_HAPTIC_STRENGTH;
+}
+
+export async function setHapticStrength(strength: HapticStrength): Promise<void> {
+  await Storage.setItem(HAPTIC_STRENGTH_KEY, strength);
+}

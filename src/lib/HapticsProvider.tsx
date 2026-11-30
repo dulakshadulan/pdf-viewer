@@ -1,9 +1,16 @@
 import {
+  loadHapticStrength,
   loadHapticsEnabled,
+  setHapticStrengthCache,
   setHapticsEnabledCache,
+  updateHapticStrength,
   updateHapticsEnabled,
 } from '@/lib/haptics';
-import { DEFAULT_HAPTICS_ENABLED } from '@/lib/settings';
+import {
+  DEFAULT_HAPTIC_STRENGTH,
+  DEFAULT_HAPTICS_ENABLED,
+  type HapticStrength,
+} from '@/lib/settings';
 import {
   createContext,
   useCallback,
@@ -17,32 +24,38 @@ import {
 interface HapticsContextValue {
   enabled: boolean;
   setEnabled: (enabled: boolean) => Promise<void>;
+  strength: HapticStrength;
+  setStrength: (strength: HapticStrength) => Promise<void>;
 }
 
 const HapticsContext = createContext<HapticsContextValue | null>(null);
 
 export function HapticsProvider({ children }: { children: ReactNode }) {
   const [enabled, setEnabledState] = useState(DEFAULT_HAPTICS_ENABLED);
+  const [strength, setStrengthState] = useState<HapticStrength>(DEFAULT_HAPTIC_STRENGTH);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let active = true;
 
-    loadHapticsEnabled()
-      .then((savedEnabled) => {
+    Promise.all([loadHapticsEnabled(), loadHapticStrength()])
+      .then(([savedEnabled, savedStrength]) => {
         if (!active) {
           return;
         }
 
         setEnabledState(savedEnabled);
+        setStrengthState(savedStrength);
         setLoaded(true);
       })
       .catch((error) => {
-        console.error('[haptics] failed to load preference', error);
+        console.error('[haptics] failed to load preferences', error);
 
         if (active) {
           setHapticsEnabledCache(DEFAULT_HAPTICS_ENABLED);
+          setHapticStrengthCache(DEFAULT_HAPTIC_STRENGTH);
           setEnabledState(DEFAULT_HAPTICS_ENABLED);
+          setStrengthState(DEFAULT_HAPTIC_STRENGTH);
           setLoaded(true);
         }
       });
@@ -63,7 +76,21 @@ export function HapticsProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const value = useMemo(() => ({ enabled, setEnabled }), [enabled, setEnabled]);
+  const setStrength = useCallback(async (nextStrength: HapticStrength) => {
+    setHapticStrengthCache(nextStrength);
+    setStrengthState(nextStrength);
+
+    try {
+      await updateHapticStrength(nextStrength);
+    } catch (error) {
+      console.error('[haptics] failed to save strength', error);
+    }
+  }, []);
+
+  const value = useMemo(
+    () => ({ enabled, setEnabled, strength, setStrength }),
+    [enabled, setEnabled, strength, setStrength]
+  );
 
   if (!loaded) {
     return null;
