@@ -3,9 +3,10 @@ import { BookCard } from '@/features/library/BookCard';
 import { EmptyLibrary } from '@/features/library/EmptyLibrary';
 import { useBooks } from '@/features/library/useBooks';
 import { useDeleteBook } from '@/features/library/useDeleteBook';
+import { warn } from '@/lib/haptics';
 import { useTheme } from '@/lib/ThemeProvider';
 import { router } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -23,6 +24,12 @@ export default function LibraryScreen() {
   const { books, loading, error, refresh } = useBooks();
   const { confirmDelete, deletingId, error: deleteError } = useDeleteBook(refresh);
   const cardWidth = Math.floor((width - 48) / 2);
+
+  useEffect(() => {
+    if (error || deleteError) {
+      warn();
+    }
+  }, [deleteError, error]);
 
   const openBook = useCallback((book: Book) => {
     router.push({ pathname: '/reader/[id]', params: { id: book.id } });

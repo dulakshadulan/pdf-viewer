@@ -3,6 +3,7 @@ import { generateCover } from '@/lib/covers';
 import { errorMessage } from '@/lib/errors';
 import { copyIntoBooksDir, deleteBookFile } from '@/lib/files';
 import { titleFromFilename } from '@/lib/format';
+import { confirm } from '@/lib/haptics';
 import { File, FileMode } from 'expo-file-system';
 import { router } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -128,6 +129,7 @@ export function useOpenIncomingFile(uri: string | undefined): UseOpenIncomingFil
           return;
         }
 
+        confirm();
         router.replace('/');
         router.push({ pathname: '/reader/[id]', params: { id: book.id } });
       } catch (error) {

@@ -3,6 +3,7 @@ import { deleteBook } from '@/db';
 import { deleteCover } from '@/lib/covers';
 import { errorMessage } from '@/lib/errors';
 import { deleteBookFile } from '@/lib/files';
+import { heavy, warn } from '@/lib/haptics';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
@@ -50,6 +51,8 @@ export function useDeleteBook(refresh: RefreshBooks): UseDeleteBookResult {
 
   const confirmDelete = useCallback(
     (book: Book) => {
+      heavy();
+
       Alert.alert(
         'Delete book?',
         `Remove "${book.title}" from your library? The PDF file will also be deleted.`,
@@ -59,6 +62,7 @@ export function useDeleteBook(refresh: RefreshBooks): UseDeleteBookResult {
             text: 'Delete',
             style: 'destructive',
             onPress: () => {
+              warn();
               void remove(book);
             },
           },

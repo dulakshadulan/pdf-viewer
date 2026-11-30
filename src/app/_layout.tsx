@@ -1,4 +1,5 @@
 import { DATABASE_NAME, migrateDbIfNeeded } from '@/db';
+import { HapticsProvider } from '@/lib/HapticsProvider';
 import { ThemeProvider, useTheme } from '@/lib/ThemeProvider';
 import {
   DarkTheme,
@@ -51,9 +52,11 @@ function RootLayoutContent() {
 export default function RootLayout() {
   return (
     <ThemeProvider>
-      <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded}>
-        <RootLayoutContent />
-      </SQLiteProvider>
+      <HapticsProvider>
+        <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded}>
+          <RootLayoutContent />
+        </SQLiteProvider>
+      </HapticsProvider>
     </ThemeProvider>
   );
 }

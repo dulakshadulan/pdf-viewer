@@ -46,3 +46,16 @@ export async function getPageTheme(): Promise<PageTheme> {
 export async function setPageTheme(theme: PageTheme): Promise<void> {
   await Storage.setItem(PAGE_THEME_KEY, theme);
 }
+
+export const DEFAULT_HAPTICS_ENABLED = true;
+
+const HAPTICS_ENABLED_KEY = 'hapticsEnabled';
+
+export async function getHapticsEnabled(): Promise<boolean> {
+  const value = await Storage.getItem(HAPTICS_ENABLED_KEY);
+  return value === 'false' ? false : DEFAULT_HAPTICS_ENABLED;
+}
+
+export async function setHapticsEnabled(enabled: boolean): Promise<void> {
+  await Storage.setItem(HAPTICS_ENABLED_KEY, String(enabled));
+}

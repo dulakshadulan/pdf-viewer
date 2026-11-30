@@ -1,6 +1,8 @@
 import { useOpenIncomingFile } from '@/features/open/useOpenIncomingFile';
+import { tap, warn } from '@/lib/haptics';
 import { useTheme } from '@/lib/ThemeProvider';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 export default function OpenScreen() {
@@ -8,6 +10,12 @@ export default function OpenScreen() {
   const uri = Array.isArray(params.uri) ? params.uri[0] : params.uri;
   const { status, error } = useOpenIncomingFile(uri);
   const { colors } = useTheme();
+
+  useEffect(() => {
+    if (error) {
+      warn();
+    }
+  }, [error]);
 
   return (
     <>
@@ -19,7 +27,10 @@ export default function OpenScreen() {
             <Text style={[styles.message, { color: colors.textSecondary }]}>{error}</Text>
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.replace('/')}
+              onPress={() => {
+                tap();
+                router.replace('/');
+              }}
               style={({ pressed }) => [
                 styles.button,
                 { backgroundColor: colors.primary },

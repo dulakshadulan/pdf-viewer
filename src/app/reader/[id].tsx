@@ -5,6 +5,7 @@ import {
 } from '@/features/reader/PageColorOverlay';
 import { PdfViewer } from '@/features/reader/PdfViewer';
 import { useReader } from '@/features/reader/useReader';
+import { confirm, select, warn } from '@/lib/haptics';
 import { useTheme } from '@/lib/ThemeProvider';
 import type { PageTheme } from '@/lib/settings';
 import { Ionicons } from '@expo/vector-icons';
@@ -87,17 +88,26 @@ export default function ReaderScreen() {
     return clearHideTimer;
   }, [book, jumpVisible, clearHideTimer, scheduleHide]);
 
+  useEffect(() => {
+    if (notFound) {
+      warn();
+    }
+  }, [notFound]);
+
   const handlePdfError = useCallback((error: PdfError) => {
     console.error('[reader] pdf error', error);
+    warn();
     setPdfError(error.message || 'Could not open this PDF.');
   }, []);
 
   const handleToggleReadingMode = useCallback(() => {
+    select();
     toggleReadingMode();
     showControls();
   }, [showControls, toggleReadingMode]);
 
   const handleCyclePageTheme = useCallback(() => {
+    select();
     setPageTheme(nextPageTheme);
     showControls();
   }, [nextPageTheme, setPageTheme, showControls]);
@@ -129,6 +139,7 @@ export default function ReaderScreen() {
     const value = jumpInput.trim();
 
     if (!/^\d+$/.test(value)) {
+      warn();
       setJumpError('Enter a page number.');
       return;
     }
@@ -136,11 +147,13 @@ export default function ReaderScreen() {
     const page = Number(value);
 
     if (page < 1 || page > totalPages) {
+      warn();
       setJumpError(`Enter a page between 1 and ${totalPages}.`);
       return;
     }
 
     pdfRef.current?.setPage(page);
+    confirm();
     closeJumpModal();
   }, [closeJumpModal, jumpInput, totalPages]);
 

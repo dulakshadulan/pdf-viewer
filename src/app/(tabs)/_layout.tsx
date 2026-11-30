@@ -1,3 +1,4 @@
+import { select } from '@/lib/haptics';
 import { useTheme } from '@/lib/ThemeProvider';
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
@@ -7,6 +8,11 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      screenListeners={{
+        tabPress: () => {
+          select();
+        },
+      }}
       screenOptions={{
         tabBarActiveTintColor: colors.tabIconActive,
         tabBarInactiveTintColor: colors.tabIconInactive,

@@ -2,6 +2,8 @@ import { listBooks } from '@/db';
 import { runDatabaseSmokeTest } from '@/db/devCheck';
 import { errorMessage } from '@/lib/errors';
 import { runFileSystemSmokeTest } from '@/lib/devCheck';
+import { select, tap } from '@/lib/haptics';
+import { useHaptics } from '@/lib/HapticsProvider';
 import { useTheme } from '@/lib/ThemeProvider';
 import {
   DEFAULT_PAGE_THEME,
@@ -13,7 +15,7 @@ import {
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 const THEME_OPTIONS: { label: string; value: ThemePreference }[] = [
   { label: 'System', value: 'system' },
@@ -31,6 +33,7 @@ const PAGE_THEME_OPTIONS: { label: string; value: PageTheme }[] = [
 export default function SettingsScreen() {
   const db = useSQLiteContext();
   const { colors, preference, setPreference } = useTheme();
+  const { enabled: hapticsEnabled, setEnabled: setHapticsEnabled } = useHaptics();
   const [pageTheme, setPageTheme] = useState<PageTheme>(DEFAULT_PAGE_THEME);
   const [bookCount, setBookCount] = useState<number | null>(null);
   const [fileTestResult, setFileTestResult] = useState<string | null>(null);
@@ -56,10 +59,19 @@ export default function SettingsScreen() {
   );
 
   const handlePageThemeChange = (nextPageTheme: PageTheme) => {
+    select();
     setPageTheme(nextPageTheme);
     void savePageTheme(nextPageTheme).catch((error) => {
       console.error('[settings] failed to save page theme', error);
     });
+  };
+
+  const handleHapticsChange = (nextEnabled: boolean) => {
+    void setHapticsEnabled(nextEnabled);
+
+    if (nextEnabled) {
+      tap();
+    }
   };
 
   const handleDatabaseSmokeTest = async () => {
@@ -92,7 +104,10 @@ export default function SettingsScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <ScrollView
+      contentContainerStyle={styles.container}
+      style={{ backgroundColor: colors.background }}
+    >
       <Text style={[styles.title, { color: colors.text }]}>Settings</Text>
       <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
         A simple, free, offline PDF reader. Your PDFs stay on this device.
@@ -124,6 +139,7 @@ export default function SettingsScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
                 onPress={() => {
+                  select();
                   void setPreference(option.value);
                 }}
                 style={({ pressed }) => [
@@ -192,6 +208,33 @@ export default function SettingsScreen() {
         </View>
       </View>
 
+      <View
+        style={[
+          styles.appearanceCard,
+          { backgroundColor: colors.card, borderColor: colors.border },
+        ]}
+      >
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Feedback</Text>
+        <Text style={[styles.sectionSubtitle, { color: colors.textSecondary }]}>
+          Choose whether actions use small vibrations.
+        </Text>
+        <View style={styles.settingRow}>
+          <View style={styles.settingText}>
+            <Text style={[styles.settingLabel, { color: colors.text }]}>Haptic feedback</Text>
+            <Text style={[styles.settingHint, { color: colors.textSecondary }]}>
+              Vibrate on taps, selections, and errors.
+            </Text>
+          </View>
+          <Switch
+            accessibilityLabel="Haptic feedback"
+            ios_backgroundColor={colors.border}
+            onValueChange={handleHapticsChange}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            value={hapticsEnabled}
+          />
+        </View>
+      </View>
+
       {__DEV__ ? (
         <>
           <Text style={[styles.debug, { color: colors.textSecondary }]}>
@@ -245,16 +288,16 @@ export default function SettingsScreen() {
           Your PDFs are stored on this device only.
         </Text>
       )}
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
     alignItems: 'center',
-    justifyContent: 'center',
+    flexGrow: 1,
     gap: 8,
+    justifyContent: 'center',
     padding: 24,
   },
   title: {
@@ -299,6 +342,23 @@ const styles = StyleSheet.create({
   appearanceOptionText: {
     fontSize: 14,
     fontWeight: '600',
+  },
+  settingRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 12,
+    minHeight: 44,
+  },
+  settingText: {
+    flex: 1,
+    gap: 2,
+  },
+  settingLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  settingHint: {
+    fontSize: 13,
   },
   debug: {
     fontSize: 14,

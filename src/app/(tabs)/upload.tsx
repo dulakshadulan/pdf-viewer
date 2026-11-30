@@ -1,5 +1,6 @@
 import { UploadForm } from '@/features/upload/UploadForm';
 import { useUploadBook } from '@/features/upload/useUploadBook';
+import { confirm, tap, warn } from '@/lib/haptics';
 import { useTheme } from '@/lib/ThemeProvider';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -9,6 +10,12 @@ export default function UploadScreen() {
   const { state, pickFile, setTitle, setAuthor, save } = useUploadBook();
   const { colors } = useTheme();
   const [confirmation, setConfirmation] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (state.error) {
+      warn();
+    }
+  }, [state.error]);
 
   useEffect(() => {
     if (!confirmation) {
@@ -23,10 +30,16 @@ export default function UploadScreen() {
     return () => clearTimeout(timeout);
   }, [confirmation]);
 
+  const handlePickFile = () => {
+    tap();
+    void pickFile();
+  };
+
   const handleSave = async () => {
     const book = await save();
 
     if (book) {
+      confirm();
       setConfirmation(`"${book.title}" added to your library.`);
     }
   };
@@ -40,7 +53,7 @@ export default function UploadScreen() {
         author={state.author}
         error={state.error}
         confirmation={confirmation}
-        onPickFile={pickFile}
+        onPickFile={handlePickFile}
         onTitleChange={setTitle}
         onAuthorChange={setAuthor}
         onSave={handleSave}
