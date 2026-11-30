@@ -5,18 +5,20 @@ import {
 } from '@/features/reader/PageColorOverlay';
 import { PdfViewer } from '@/features/reader/PdfViewer';
 import { useReader } from '@/features/reader/useReader';
-import { confirm, select, warn } from '@/lib/haptics';
+import { confirm, select, tap, warn } from '@/lib/haptics';
 import { useTheme } from '@/lib/ThemeProvider';
 import type { PageTheme } from '@/lib/settings';
 import { Ionicons } from '@expo/vector-icons';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useCanGoBack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -30,6 +32,7 @@ const PAGE_THEME_ORDER: PageTheme[] = ['auto', 'white', 'sepia', 'night'];
 
 export default function ReaderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const canGoBack = useCanGoBack();
   const {
     book,
     loading,
@@ -48,7 +51,10 @@ export default function ReaderScreen() {
   const [jumpVisible, setJumpVisible] = useState(false);
   const [jumpInput, setJumpInput] = useState('');
   const [jumpError, setJumpError] = useState<string | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const pdfRef = useRef<PdfRef>(null);
+  const pageRef = useRef(currentPage);
+  const pageRestoreTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
@@ -89,10 +95,45 @@ export default function ReaderScreen() {
   }, [book, jumpVisible, clearHideTimer, scheduleHide]);
 
   useEffect(() => {
+    pageRef.current = currentPage;
+  }, [currentPage]);
+
+  useEffect(() => {
     if (notFound) {
       warn();
     }
   }, [notFound]);
+
+  useEffect(() => {
+    if (!isFullscreen || Platform.OS !== 'android') {
+      return;
+    }
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setIsFullscreen(false);
+      showControls();
+      return true;
+    });
+
+    return () => subscription.remove();
+  }, [isFullscreen, showControls]);
+
+  useEffect(() => {
+    return () => {
+      if (pageRestoreTimerRef.current) {
+        clearTimeout(pageRestoreTimerRef.current);
+        pageRestoreTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleViewerPageChanged = useCallback(
+    (page: number) => {
+      pageRef.current = page;
+      handlePageChanged(page);
+    },
+    [handlePageChanged]
+  );
 
   const handlePdfError = useCallback((error: PdfError) => {
     console.error('[reader] pdf error', error);
@@ -111,6 +152,27 @@ export default function ReaderScreen() {
     setPageTheme(nextPageTheme);
     showControls();
   }, [nextPageTheme, setPageTheme, showControls]);
+
+  const handleToggleFullscreen = useCallback(() => {
+    select();
+
+    const lastKnownPage = pageRef.current;
+
+    if (pageRestoreTimerRef.current) {
+      clearTimeout(pageRestoreTimerRef.current);
+    }
+
+    pageRestoreTimerRef.current = setTimeout(() => {
+      pageRestoreTimerRef.current = null;
+
+      if (pageRef.current !== lastKnownPage) {
+        pdfRef.current?.setPage(lastKnownPage);
+      }
+    }, 150);
+
+    setIsFullscreen((value) => !value);
+    showControls();
+  }, [showControls]);
 
   const handlePageTap = useCallback(() => {
     showControls();
@@ -162,8 +224,26 @@ export default function ReaderScreen() {
       <Stack.Screen
         options={{
           title: book?.title ?? 'Reader',
+          headerShown: !isFullscreen,
+          contentStyle: { backgroundColor: pageBackgroundColor },
           headerStyle: { backgroundColor: colors.card },
           headerTintColor: colors.text,
+          headerLeft: canGoBack
+            ? () => (
+                <Pressable
+                  accessibilityLabel="Back"
+                  accessibilityRole="button"
+                  hitSlop={12}
+                  onPress={() => {
+                    tap();
+                    router.back();
+                  }}
+                  style={styles.headerBackButton}
+                >
+                  <Ionicons color={colors.text} name="chevron-back" size={24} />
+                </Pressable>
+              )
+            : undefined,
           headerRight: book
             ? () => (
                 <View style={styles.headerActions}>
@@ -195,11 +275,26 @@ export default function ReaderScreen() {
                       size={22}
                     />
                   </Pressable>
+                  <Pressable
+                    accessibilityHint="Toggles full screen reading."
+                    accessibilityLabel={isFullscreen ? 'Exit full screen' : 'Enter full screen'}
+                    accessibilityRole="button"
+                    hitSlop={12}
+                    onPress={handleToggleFullscreen}
+                    style={styles.headerButton}
+                  >
+                    <Ionicons
+                      color={colors.primary}
+                      name={isFullscreen ? 'contract-outline' : 'expand-outline'}
+                      size={22}
+                    />
+                  </Pressable>
                 </View>
               )
             : undefined,
         }}
       />
+      <StatusBar hidden={isFullscreen} />
       {loading ? (
         <View style={[styles.centered, { backgroundColor: pageBackgroundColor }]}>
           <ActivityIndicator color={colors.primary} size="large" />
@@ -227,20 +322,35 @@ export default function ReaderScreen() {
               fileUri={book.fileUri}
               initialPage={currentPage}
               readingMode={readingMode}
-              onPageChanged={handlePageChanged}
+              onPageChanged={handleViewerPageChanged}
               onLoadComplete={handleLoadComplete}
               onError={handlePdfError}
               onPageTap={handlePageTap}
             />
             <PageColorOverlay mode={resolvedPageTheme} />
-            {__DEV__ ? (
-              <Text pointerEvents="none" style={styles.devLabel}>
-                Page color: {pageTheme}
-                {pageTheme === 'auto' ? ` (${resolvedPageTheme})` : ''}
-              </Text>
-            ) : null}
           </View>
-          {controlsVisible ? (
+          {isFullscreen && controlsVisible ? (
+            <Pressable
+              accessibilityHint="Returns to normal reading mode."
+              accessibilityLabel="Exit full screen"
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={handleToggleFullscreen}
+              style={({ pressed }) => [
+                styles.fullscreenExit,
+                {
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                  right: Math.max(insets.right, 8) + 8,
+                  top: Math.max(insets.top, 8) + 8,
+                },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Ionicons color={colors.text} name="contract-outline" size={22} />
+            </Pressable>
+          ) : null}
+          {controlsVisible && !isFullscreen ? (
             <View
               pointerEvents="box-none"
               style={[styles.bottomBar, { paddingBottom: insets.bottom + 10 }]}
@@ -376,16 +486,22 @@ const styles = StyleSheet.create({
   headerButton: {
     paddingHorizontal: 4,
   },
-  devLabel: {
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    borderRadius: 6,
-    color: '#FFFFFF',
-    fontSize: 12,
-    left: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+  headerBackButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    minWidth: 44,
+  },
+  fullscreenExit: {
+    alignItems: 'center',
+    borderRadius: 24,
+    borderWidth: 1,
+    height: 48,
+    justifyContent: 'center',
+    opacity: 0.85,
     position: 'absolute',
-    top: 8,
+    width: 48,
+    zIndex: 1,
   },
   bottomBar: {
     alignItems: 'center',
